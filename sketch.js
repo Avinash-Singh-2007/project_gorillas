@@ -130,7 +130,7 @@ const setup = () => {
     const players = getPlayers(building.rects);
 
     const game = {
-        rounds: 1,
+        rounds: 3,
         gravity: 300,
         shouldStart: false,
         isRoundOver: false,
@@ -238,10 +238,44 @@ const handleInput = (currPlayer, game) => {
     }
 };
 
+const resetEverything = (w) => {
+    w.building = {
+        rects: [],
+        rectsIndex: 0,
+        palette: [r.RED, r.YELLOW, r.GREEN, r.ORANGE],
+        windows: {
+            rects: [],
+            palette: [r.LIGHTGRAY, r.YELLOW],
+        },
+        isBuildingRendered: false,
+    };
+
+    w.building.rects = createBuildings(w.building.palette);
+
+    w.players = getPlayers(w.building.rects);
+
+    w.game = {
+        rounds: 1,
+        gravity: 300,
+        shouldStart: false,
+        isRoundOver: false,
+        shouldPlayerChange: false,
+        isGameOver: false,
+    };
+
+    w.game.currPlayer = w.players[w.game.rounds % 2];
+    w.banana = {};
+};
+
 const update = (world) => {
     const { building, game } = world;
 
-    if (game.isGameOver) return;
+    if (game.isGameOver) {
+        if (r.IsKeyPressed(r.KEY_R)) {
+            resetEverything(world);
+        }
+        return;
+    }
 
     if (game.isRoundOver) {
         const scores = world.players.map((player) => player.score);
@@ -334,8 +368,8 @@ const draw = (world) => {
     drawPlayers(players);
 
     r.DrawText(
-        `Player1 : ${players[0].score} Player2 : ${players[1].score}`,
-        620,
+        `Player1 Score : ${players[0].score}               Player2 Score : ${players[1].score}`,
+        400,
         50,
         30,
         r.WHITE,

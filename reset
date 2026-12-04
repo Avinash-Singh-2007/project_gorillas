@@ -1,0 +1,28 @@
+const resetEverything = (w) => {
+    w.building = {
+        rects: [],
+        rectsIndex: 0,
+        palette: [r.RED, r.YELLOW, r.GREEN, r.ORANGE],
+        windows: {
+            rects: [],
+            palette: [r.LIGHTGRAY, r.YELLOW],
+        },
+        isBuildingRendered: false,
+    };
+
+    w.building.rects = createBuildings(w.building.palette);
+
+    w.players = getPlayers(w.building.rects);
+
+    w.game = {
+        rounds: 1,
+        gravity: 300,
+        shouldStart: false,
+        isRoundOver: false,
+        shouldPlayerChange: false,
+        isGameOver: false,
+    };
+
+    w.game.currPlayer = w.players[w.game.rounds % 2];
+    w.banana = {};
+};
