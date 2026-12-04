@@ -46,8 +46,10 @@ const getPlayers = (rects) => {
     const player2Building = rects[r.GetRandomValue(length - 4, length - 3)];
     console.log(player1Building, player2Building);
 
-    const player1 = createPlayer(player1Building);
-    const player2 = createPlayer(player2Building);
+    const player1 = {};
+    const player2 = {};
+    player1.rects = createPlayer(player1Building);
+    player2.rects = createPlayer(player2Building);
 
     return { player1, player2 };
 };
@@ -98,8 +100,8 @@ const drawBuildings = (building) => {
 };
 
 const drawPlayers = ({ player1, player2 }) => {
-    r.DrawRectangleRec(player1, player1.color);
-    r.DrawRectangleRec(player2, player2.color);
+    r.DrawRectangleRec(player1.rects, player1.rects.color);
+    r.DrawRectangleRec(player2.rects, player2.rects.color);
 };
 
 const draw = (world) => {

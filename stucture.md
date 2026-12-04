@@ -17,7 +17,19 @@
 
 ## flow :
 
-## (game interface -> if all detect enters then start game -> if start game then display buildings -> after plot user ->select user -> start taking inputs(velocity and angle) -> until game over toggle player -> new game start and update scores and round until round is over .\*\*)
+-> game interface
+
+-> if all detect enters then start game
+
+-> if start game then display buildings
+
+-> after plot user ->select user
+
+-> start taking inputs(velocity and angle)
+
+-> until game over toggle player
+
+-> new game start and update scores and round until round is over
 
 game interface : start : choose players ,rounds ,gravity,shouldStart.score of both player.
 
