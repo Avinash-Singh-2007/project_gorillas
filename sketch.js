@@ -1,71 +1,98 @@
 const r = require("raylib");
 
-const running = () => {
-    return !r.WindowShouldClose();
-};
+const running = () => !r.WindowShouldClose();
 
-const createBuildings = (pallete) => {
+const toRadian = (angle) => (angle * Math.PI) / 180;
+
+const createBuildings = (palette) => {
     const widthRange = [80, 160];
     const heightRange = { min: 320, max: 520 };
 
     const rects = [];
     let xOffset = 0;
+
     for (let i = 0; i < 20; i++) {
         const width = widthRange[r.GetRandomValue(0, 1)];
         const height = r.GetRandomValue(heightRange.min, heightRange.max);
-
         const x = xOffset + 3 * i;
-        xOffset += width;
         const y = r.GetScreenHeight() - height;
-        const color = pallete[r.GetRandomValue(0, pallete.length - 1)];
-        rects.push({ x, y, width, height, color });
 
-        if (x > r.GetScreenWidth()) return rects;
+        xOffset += width;
+
+        rects.push({
+            x,
+            y,
+            width,
+            height,
+            color: palette[r.GetRandomValue(0, palette.length - 1)],
+        });
+
+        if (x > r.GetScreenWidth()) break;
     }
 
     return rects;
 };
 
 const createPlayer = (building) => {
-    const playerWidth = 30;
-    const playerHeigth = 55;
-    const playerWidthHalf = playerWidth / 2;
+    const width = 30;
+    const height = 55;
 
     return {
-        x: building.x + building.width / 2 - playerWidthHalf,
-        y: building.y - playerHeigth,
-        width: playerWidth,
-        height: playerHeigth,
+        x: building.x + building.width / 2 - width / 2,
+        y: building.y - height,
+        width,
+        height,
         color: r.BLACK,
     };
 };
 
-const resetPlayer = ([player1, player2]) => {
-    player1.velocity = 450 + 110;
-    player1.angle = -40;
-    player2.velocity = -(450 + 110);
-    player2.angle = 40;
+const resetPlayer = (players) => {
+    players[0].velocity = 560;
+    players[0].angle = -40;
+
+    players[1].velocity = -560;
+    players[1].angle = 40;
 };
 
 const getPlayers = (rects) => {
     const length = rects.length;
+
     const player1Building = rects[r.GetRandomValue(1, 2)];
     const player2Building = rects[r.GetRandomValue(length - 4, length - 3)];
 
-    const player1 = { score: 0, velocity: 450 + 110, angle: -40, no: 0 };
-    const player2 = { score: 0, velocity: -(450 + 110), angle: 40, no: 1 };
+    const player1 = {
+        score: 0,
+        velocity: 560,
+        angle: -40,
+        no: 0,
+    };
+
+    const player2 = {
+        score: 0,
+        velocity: -560,
+        angle: 40,
+        no: 1,
+    };
+
     player1.rects = createPlayer(player1Building);
     player2.rects = createPlayer(player2Building);
 
     return [player1, player2];
 };
 
-const getVelocity = ({ velocity, angle }) => {
-    const x = velocity * Math.cos(toRadian(angle));
-    const y = velocity * Math.sin(toRadian(angle));
+const getVelocity = ({ velocity, angle }) => ({
+    x: velocity * Math.cos(toRadian(angle)),
+    y: velocity * Math.sin(toRadian(angle)),
+});
 
-    return { x, y };
-};
+const createBanana = (currPlayer) => ({
+    x: currPlayer.rects.x,
+    y: currPlayer.rects.y,
+    radius: 10,
+    angle: currPlayer.angle,
+    velocity: getVelocity(currPlayer),
+    color: r.YELLOW,
+});
 
 const setup = () => {
     const screen = {
@@ -82,14 +109,15 @@ const setup = () => {
     const building = {
         rects: [],
         rectsIndex: 0,
-        pallete: [r.RED, r.YELLOW, r.GREEN, r.ORANGE],
+        palette: [r.RED, r.YELLOW, r.GREEN, r.ORANGE],
         windows: {
             rects: [],
-            pallet: [r.LIGHTGRAY, r.YELLOW],
+            palette: [r.LIGHTGRAY, r.YELLOW],
         },
         isBuildingRendered: false,
     };
-    building.rects = createBuildings(building.pallete);
+
+    building.rects = createBuildings(building.palette);
 
     const players = getPlayers(building.rects);
 
@@ -103,39 +131,33 @@ const setup = () => {
     };
 
     game.currPlayer = players[game.rounds % 2];
-    const { currPlayer } = game;
 
-    const banana = createBanana(currPlayer);
-
-    return { building, players, banana, game };
+    return {
+        building,
+        players,
+        banana: createBanana(game.currPlayer),
+        game,
+    };
 };
 
-const isBuildingRendered = (building) => {
-    return building.rectsIndex === building.rects.length - 1;
-};
-
-const toRadian = (angle) => {
-    return (angle * Math.PI) / 180;
-};
+const isBuildingRendered = (building) =>
+    building.rectsIndex === building.rects.length - 1;
 
 const updateBanana = (banana, gravity) => {
     const dt = r.GetFrameTime();
-    banana.velocity.y += gravity * dt;
 
+    banana.velocity.y += gravity * dt;
     banana.x += banana.velocity.x * dt;
     banana.y += banana.velocity.y * dt;
 };
 
-const findDistance = function ({ x: x1, y: y1 }, { x: x2, y: y2 }) {
-    return Math.sqrt(Math.pow(x1 - x2, 2) + Math.pow(y1 - y2, 2));
-};
+const findDistance = ({ x: x1, y: y1 }, { x: x2, y: y2 }) =>
+    Math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2);
 
 const isColliding = (rect, circle) => {
-    const x = Math.min(circle.x, rect.x + rect.width);
-    const y = Math.min(circle.y, rect.y + rect.height);
+    const closestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.width));
 
-    const closestX = Math.max(rect.x, x);
-    const closestY = Math.max(rect.y, y);
+    const closestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.height));
 
     const distance = findDistance(
         { x: circle.x, y: circle.y },
@@ -145,67 +167,66 @@ const isColliding = (rect, circle) => {
     return distance <= circle.radius;
 };
 
-const checkBuildingCollision = (rects, circle, game, players) => {
-    rects.forEach((rect) => {
-        if (isColliding(rect, circle)) {
-            // game.currPlayer = players[(game.currPlayer.no + 1) % 2];
-            circle.color = r.DARKBLUE;
-            game.shouldPlayerChange = true;
-        }
-    });
-};
+const checkBuildingCollision = (rects, circle, game) => {
+    const collided = rects.some((rect) => isColliding(rect, circle));
 
-const checkPlayerCollision = ([player1, player2], circle, game) => {
-    if (isColliding(player1.rects, circle)) {
-        player1.isColliding = true;
+    if (collided) {
         circle.color = r.DARKBLUE;
-        game.isRoundOver = true;
-        game.rounds -= 1;
-    }
-    if (isColliding(player2.rects, circle)) {
-        player2.isColliding = true;
-        game.isRoundOver = true;
-        circle.color = r.DARKBLUE;
-        game.rounds -= 1;
-    }
-    if (player1.isColliding && game.currPlayer.no !== 1) {
-        player2.score += 1;
-        return;
-    }
-    if (player2.isColliding && game.currPlayer.no !== 0) {
-        player1.score += 1;
-        return;
+        game.shouldPlayerChange = true;
     }
 };
 
-function createBanana(currPlayer) {
-    return {
-        x: currPlayer.rects.x,
-        y: currPlayer.rects.y,
-        radius: 10,
-        angle: currPlayer.angle,
-        velocity: getVelocity(currPlayer),
-        color: r.YELLOW,
-    };
-}
+const checkPlayerCollision = (players, circle, game) => {
+    const opponent = players[(game.currPlayer.no + 1) % 2];
+
+    if (!isColliding(opponent.rects, circle)) return;
+
+    game.currPlayer.score += 1;
+    game.isRoundOver = true;
+    circle.color = r.DARKBLUE;
+};
 
 const update = (world) => {
-    const { building, game, players } = world;
+    const { building, game } = world;
+
     if (!game.shouldStart || game.isGameOver) return;
+
     if (game.isRoundOver) {
-        building.rects = createBuildings(building.pallete);
+        const scores = world.players.map((player) => player.score);
+
+        game.rounds -= 1;
+        game.isRoundOver = false;
+
+        if (game.rounds <= 0) {
+            game.isGameOver = true;
+            return;
+        }
+
+        building.rects = createBuildings(building.palette);
         building.rectsIndex = 0;
         building.isBuildingRendered = false;
-        game.isRoundOver = false;
+
         world.players = getPlayers(building.rects);
+
+        world.players[0].score = scores[0];
+        world.players[1].score = scores[1];
+
         game.currPlayer = world.players[(game.currPlayer.no + 1) % 2];
+
+        resetPlayer(world.players);
         world.banana = createBanana(game.currPlayer);
+
+        return;
     }
+
     if (game.shouldPlayerChange) {
-        game.currPlayer = players[(game.currPlayer.no + 1) % 2];
+        game.currPlayer = world.players[(game.currPlayer.no + 1) % 2];
+
+        resetPlayer(world.players);
+
         world.banana = createBanana(game.currPlayer);
         game.shouldPlayerChange = false;
-        resetPlayer(players);
+
         return;
     }
 
@@ -213,11 +234,16 @@ const update = (world) => {
         building.rectsIndex += 1;
         return;
     }
+
     building.isBuildingRendered = true;
 
     updateBanana(world.banana, game.gravity);
-    checkBuildingCollision(building.rects, world.banana, game, players);
-    checkPlayerCollision(players, world.banana, game);
+
+    checkBuildingCollision(building.rects, world.banana, game);
+
+    if (game.shouldPlayerChange) return;
+
+    checkPlayerCollision(world.players, world.banana, game);
 };
 
 const drawBuildings = (building) => {
@@ -232,9 +258,11 @@ const drawPlayers = ([player1, player2]) => {
 };
 
 const draw = (world) => {
-    const { building, banana } = world;
+    const { building, banana, players, game } = world;
+
     r.BeginDrawing();
     r.ClearBackground(r.DARKBLUE);
+
     drawBuildings(building);
 
     if (!building.isBuildingRendered) {
@@ -242,8 +270,28 @@ const draw = (world) => {
         return;
     }
 
-    drawPlayers(world.players);
+    r.DrawText(
+        `Player1 : ${players[0].score} Player2 : ${players[1].score}`,
+        50,
+        50,
+        30,
+        r.WHITE,
+    );
+
+    drawPlayers(players);
+
     r.DrawCircleV(banana, banana.radius, banana.color);
+
+    if (game.isGameOver) {
+        const winner =
+            players[0].score > players[1].score
+                ? "Player 1 Wins!"
+                : players[1].score > players[0].score
+                  ? "Player 2 Wins!"
+                  : "It's a Draw!";
+
+        r.DrawText(winner, 600, 350, 40, r.YELLOW);
+    }
 
     r.EndDrawing();
 };
@@ -252,4 +300,10 @@ const teardown = () => {
     r.CloseWindow();
 };
 
-module.exports = { running, setup, update, draw, teardown };
+module.exports = {
+    running,
+    setup,
+    update,
+    draw,
+    teardown,
+};
