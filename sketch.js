@@ -45,15 +45,15 @@ const getPlayers = (rects) => {
     const player1Building = rects[r.GetRandomValue(1, 2)];
     const player2Building = rects[r.GetRandomValue(length - 4, length - 3)];
 
-    const player1 = { score: 0, throwingVelocity: 450 + 110, angle: -40 };
-    const player2 = { score: 0, throwingVelocity: -(450 + 110), angle: 40 };
+    const player1 = { score: 0, velocity: 450 + 110, angle: -40, no: 0 };
+    const player2 = { score: 0, velocity: -(450 + 110), angle: 40, no: 1 };
     player1.rects = createPlayer(player1Building);
     player2.rects = createPlayer(player2Building);
 
     return [player1, player2];
 };
 
-const getVelocity = ({ throwingVelocity: velocity, angle }) => {
+const getVelocity = ({ velocity, angle }) => {
     const x = velocity * Math.cos(toRadian(angle));
     const y = velocity * Math.sin(toRadian(angle));
 
@@ -87,9 +87,12 @@ const setup = () => {
     const players = getPlayers(building.rects);
 
     const game = {
-        rounds: 3,
+        rounds: 4,
         gravity: 300,
         shouldStart: true,
+        isRoundOver: false,
+        shouldPlayerChange: false,
+        isGameOver: false,
     };
 
     game.currPlayer = players[game.rounds % 2];
@@ -123,28 +126,68 @@ const updateBanana = (banana, gravity) => {
     banana.y += banana.velocity.y * dt;
 };
 
-const isColliding = (rects, circle, game) => {
-    rects.forEach((rect) => {
-        const start = rect.x;
-        const end = start + rect.width;
-        const circleOffsetX = circle.x - circle.radius;
-        const circleOffsetY = circle.y + circle.radius;
+const findDistance = function ({ x: x1, y: y1 }, { x: x2, y: y2 }) {
+    return Math.sqrt(Math.pow(x1 - x2, 2) + Math.pow(y1 - y2, 2));
+};
 
-        if (
-            circleOffsetX > start &&
-            circleOffsetX < end &&
-            circleOffsetY > rect.y
-        ) {
-            game.shouldStart = false;
+const isColliding = (rect, circle) => {
+    const x = Math.min(circle.x, rect.x + rect.width);
+    const y = Math.min(circle.y, rect.y + rect.height);
+
+    const closestX = Math.max(rect.x, x);
+    const closestY = Math.max(rect.y, y);
+
+    const distance = findDistance(
+        { x: circle.x, y: circle.y },
+        { x: closestX, y: closestY },
+    );
+
+    return distance <= circle.radius;
+};
+
+const checkBuildingCollision = (rects, circle, game, players) => {
+    rects.forEach((rect) => {
+        if (isColliding(rect, circle)) {
+            game.currPlayer = players[(game.currPlayer.no + 1) % 2];
             circle.color = r.DARKBLUE;
-            return;
+            game.shouldPlayerChange = true;
         }
     });
 };
 
+const checkPlayerCollision = ([player1, player2], circle, game) => {
+    if (isColliding(player1.rects, circle)) {
+        player1.isColliding = true;
+        circle.color = r.DARKBLUE;
+        game.isRoundOver = true;
+        game.rounds -= 1;
+    }
+    if (isColliding(player2.rects, circle)) {
+        player2.isColliding = true;
+        game.isRoundOver = true;
+        circle.color = r.DARKBLUE;
+        game.rounds -= 1;
+    }
+    if (player1.isColliding && game.currPlayer.no !== 1) {
+        player2.score += 1;
+        return;
+    }
+    if (player2.isColliding && game.currPlayer.no !== 0) {
+        player1.score += 1;
+        return;
+    }
+};
+
 const update = (world) => {
-    const { building, game, banana } = world;
-    if (!game.shouldStart) return;
+    const { building, game, banana, players } = world;
+    if (
+        !game.shouldStart ||
+        game.isGameOver ||
+        game.shouldPlayerChange ||
+        game.isRoundOver
+    )
+        return;
+
     if (!isBuildingRendered(building)) {
         building.rectsIndex += 1;
         return;
@@ -152,7 +195,8 @@ const update = (world) => {
     building.isBuildingRendered = true;
 
     updateBanana(banana, game.gravity);
-    isColliding(building.rects, banana, game);
+    checkBuildingCollision(building.rects, banana, game, players);
+    checkPlayerCollision(players, banana, game);
 };
 
 const drawBuildings = (building) => {
