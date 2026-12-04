@@ -42,7 +42,7 @@ const createPlayer = (building) => {
         y: building.y - height,
         width,
         height,
-        color: r.BLACK,
+        color: r.DARKBLUE,
     };
 };
 
@@ -117,7 +117,16 @@ const setup = () => {
     const building = {
         rects: [],
         rectsIndex: 0,
-        palette: [r.RED, r.YELLOW, r.GREEN, r.ORANGE],
+        palette: [
+            { r: 0, g: 229, b: 255, a: 255 },
+            { r: 255, g: 255, b: 255, a: 255 },
+            { r: 184, g: 77, b: 255, a: 255 },
+            { r: 255, g: 79, b: 216, a: 255 },
+            { r: 125, g: 249, b: 255, a: 255 },
+            { r: 166, g: 255, b: 0, a: 255 },
+            { r: 255, g: 214, b: 165, a: 180 },
+            { r: 255, g: 90, b: 54, a: 255 },
+        ],
         windows: {
             rects: [],
             palette: [r.LIGHTGRAY, r.YELLOW],
@@ -242,7 +251,16 @@ const resetEverything = (w) => {
     w.building = {
         rects: [],
         rectsIndex: 0,
-        palette: [r.RED, r.YELLOW, r.GREEN, r.ORANGE],
+        palette: [
+            { r: 0, g: 229, b: 255, a: 255 },
+            { r: 255, g: 255, b: 255, a: 255 },
+            { r: 184, g: 77, b: 255, a: 255 },
+            { r: 255, g: 79, b: 216, a: 255 },
+            { r: 125, g: 249, b: 255, a: 255 },
+            { r: 166, g: 255, b: 0, a: 255 },
+            { r: 255, g: 214, b: 165, a: 180 },
+            { r: 255, g: 90, b: 54, a: 255 },
+        ],
         windows: {
             rects: [],
             palette: [r.LIGHTGRAY, r.YELLOW],
@@ -330,11 +348,15 @@ const update = (world) => {
         return;
     }
 
+    console.log(building.isBuildingRendered);
+
     if (!isBuildingRendered(building)) {
         building.rectsIndex += 1;
 
         if (isBuildingRendered(building)) {
             building.isBuildingRendered = true;
+            world.players[0].rects.color = r.BLACK;
+            world.players[1].rects.color = r.BLACK;
         }
 
         return;
