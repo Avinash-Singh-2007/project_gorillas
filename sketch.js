@@ -46,7 +46,7 @@ const getPlayers = (rects) => {
     const player2Building = rects[r.GetRandomValue(length - 4, length - 3)];
 
     const player1 = { score: 0, throwingVelocity: 450 + 110, angle: -40 };
-    const player2 = { score: 0, throwingVelocity: 0, angle: 0 };
+    const player2 = { score: 0, throwingVelocity: -(450 + 110), angle: 40 };
     player1.rects = createPlayer(player1Building);
     player2.rects = createPlayer(player2Building);
 
@@ -87,7 +87,7 @@ const setup = () => {
     const players = getPlayers(building.rects);
 
     const game = {
-        rounds: 4,
+        rounds: 3,
         gravity: 300,
         shouldStart: true,
     };
@@ -123,8 +123,28 @@ const updateBanana = (banana, gravity) => {
     banana.y += banana.velocity.y * dt;
 };
 
+const isColliding = (rects, circle, game) => {
+    rects.forEach((rect) => {
+        const start = rect.x;
+        const end = start + rect.width;
+        const circleOffsetX = circle.x - circle.radius;
+        const circleOffsetY = circle.y + circle.radius;
+
+        if (
+            circleOffsetX > start &&
+            circleOffsetX < end &&
+            circleOffsetY > rect.y
+        ) {
+            game.shouldStart = false;
+            circle.color = r.DARKBLUE;
+            return;
+        }
+    });
+};
+
 const update = (world) => {
     const { building, game, banana } = world;
+    if (!game.shouldStart) return;
     if (!isBuildingRendered(building)) {
         building.rectsIndex += 1;
         return;
@@ -132,6 +152,7 @@ const update = (world) => {
     building.isBuildingRendered = true;
 
     updateBanana(banana, game.gravity);
+    isColliding(building.rects, banana, game);
 };
 
 const drawBuildings = (building) => {
@@ -150,8 +171,13 @@ const draw = (world) => {
     r.BeginDrawing();
     r.ClearBackground(r.DARKBLUE);
     drawBuildings(building);
-    if (building.isBuildingRendered) drawPlayers(world.players);
 
+    if (!building.isBuildingRendered) {
+        r.EndDrawing();
+        return;
+    }
+
+    drawPlayers(world.players);
     r.DrawCircleV(banana, banana.radius, banana.color);
 
     r.EndDrawing();
