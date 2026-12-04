@@ -255,7 +255,7 @@ const resetEverything = (w) => {
     w.players = getPlayers(w.building.rects);
 
     w.game = {
-        rounds: 1,
+        rounds: 3,
         gravity: 300,
         shouldStart: false,
         isRoundOver: false,
@@ -267,8 +267,16 @@ const resetEverything = (w) => {
     w.banana = {};
 };
 
+const isBallOutOfBound = (banana) => {
+    return banana.x < 0 || banana.x > 1600;
+};
+
 const update = (world) => {
     const { building, game } = world;
+
+    if (isBallOutOfBound(world.banana)) {
+        game.shouldPlayerChange = true;
+    }
 
     if (game.isGameOver) {
         if (r.IsKeyPressed(r.KEY_R)) {
