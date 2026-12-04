@@ -26,6 +26,32 @@ const createBuildings = (pallete) => {
     return rects;
 };
 
+const createPlayer = (building) => {
+    const playerWidth = 30;
+    const playerHeigth = 55;
+    const playerWidthHalf = playerWidth / 2;
+
+    return {
+        x: building.x + building.width / 2 - playerWidthHalf,
+        y: building.y - playerHeigth,
+        width: playerWidth,
+        height: playerHeigth,
+        color: r.BLACK,
+    };
+};
+
+const getPlayers = (rects) => {
+    const length = rects.length;
+    const player1Building = rects[r.GetRandomValue(1, 2)];
+    const player2Building = rects[r.GetRandomValue(length - 4, length - 3)];
+    console.log(player1Building, player2Building);
+
+    const player1 = createPlayer(player1Building);
+    const player2 = createPlayer(player2Building);
+
+    return { player1, player2 };
+};
+
 const setup = () => {
     const screen = {
         width: 1600,
@@ -50,7 +76,9 @@ const setup = () => {
     };
     building.rects = createBuildings(building.pallete);
 
-    return { building };
+    const players = getPlayers(building.rects);
+
+    return { building, players };
 };
 
 const isBuildingRendered = (building) => {
@@ -69,12 +97,17 @@ const drawBuildings = (building) => {
     }
 };
 
+const drawPlayers = ({ player1, player2 }) => {
+    r.DrawRectangleRec(player1, player1.color);
+    r.DrawRectangleRec(player2, player2.color);
+};
+
 const draw = (world) => {
     const { building } = world;
     r.BeginDrawing();
     r.ClearBackground(r.DARKBLUE);
-
     drawBuildings(building);
+    if (building.isBuildingRendered) drawPlayers(world.players);
 
     r.EndDrawing();
 };
