@@ -47,11 +47,11 @@ const createPlayer = (building) => {
 };
 
 const resetPlayer = (players) => {
-    players[0].velocity = 560;
-    players[0].angle = -40;
-
-    players[1].velocity = -560;
-    players[1].angle = 40;
+    players.forEach((player) => {
+        player.velocity = "";
+        player.angle = "";
+        player.isAngleDone = false;
+    });
 };
 
 const getPlayers = (rects) => {
@@ -62,16 +62,24 @@ const getPlayers = (rects) => {
 
     const player1 = {
         score: 0,
-        velocity: 560,
-        angle: -40,
+        velocity: "",
+        angle: "",
+        vDirection: 1,
+        aDirection: -1,
         no: 0,
+        isAngleDone: false,
+        ballColor: r.YELLOW,
     };
 
     const player2 = {
         score: 0,
-        velocity: -560,
-        angle: 40,
+        velocity: "",
+        angle: "",
+        aDirection: 1,
+        vDirection: -1,
         no: 1,
+        isAngleDone: false,
+        ballColor: r.RED,
     };
 
     player1.rects = createPlayer(player1Building);
@@ -81,17 +89,17 @@ const getPlayers = (rects) => {
 };
 
 const getVelocity = ({ velocity, angle }) => ({
-    x: velocity * Math.cos(toRadian(angle)),
-    y: velocity * Math.sin(toRadian(angle)),
+    x: Number(velocity) * Math.cos(toRadian(Number(angle))),
+    y: Number(velocity) * Math.sin(toRadian(Number(angle))),
 });
 
 const createBanana = (currPlayer) => ({
-    x: currPlayer.rects.x,
+    x: currPlayer.rects.x + currPlayer.rects.width / 2,
     y: currPlayer.rects.y,
     radius: 10,
     angle: currPlayer.angle,
     velocity: getVelocity(currPlayer),
-    color: r.YELLOW,
+    color: currPlayer.ballColor,
 });
 
 const setup = () => {
@@ -122,26 +130,27 @@ const setup = () => {
     const players = getPlayers(building.rects);
 
     const game = {
-        rounds: 4,
+        rounds: 1,
         gravity: 300,
-        shouldStart: true,
+        shouldStart: false,
         isRoundOver: false,
         shouldPlayerChange: false,
         isGameOver: false,
     };
 
     game.currPlayer = players[game.rounds % 2];
+    const banana = {};
 
     return {
         building,
         players,
-        banana: createBanana(game.currPlayer),
+        banana,
         game,
     };
 };
 
 const isBuildingRendered = (building) =>
-    building.rectsIndex === building.rects.length - 1;
+    building.rectsIndex >= building.rects.length;
 
 const updateBanana = (banana, gravity) => {
     const dt = r.GetFrameTime();
@@ -156,7 +165,6 @@ const findDistance = ({ x: x1, y: y1 }, { x: x2, y: y2 }) =>
 
 const isColliding = (rect, circle) => {
     const closestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.width));
-
     const closestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.height));
 
     const distance = findDistance(
@@ -186,10 +194,54 @@ const checkPlayerCollision = (players, circle, game) => {
     circle.color = r.DARKBLUE;
 };
 
+const handleInput = (currPlayer, game) => {
+    let key;
+
+    while ((key = r.GetKeyPressed()) !== 0) {
+        if (game.shouldStart || game.isGameOver) return;
+
+        if (key === 257) {
+            if (!currPlayer.isAngleDone) {
+                if (currPlayer.angle !== "") {
+                    currPlayer.angle =
+                        Number(currPlayer.angle) * currPlayer.aDirection;
+
+                    currPlayer.isAngleDone = true;
+                }
+            } else if (currPlayer.velocity !== "") {
+                currPlayer.velocity =
+                    (Number(currPlayer.velocity) + 450) * currPlayer.vDirection;
+
+                game.shouldStart = true;
+            }
+
+            return;
+        }
+
+        if (key === 259) {
+            if (!currPlayer.isAngleDone) {
+                currPlayer.angle = currPlayer.angle.slice(0, -1);
+            } else {
+                currPlayer.velocity = currPlayer.velocity.slice(0, -1);
+            }
+
+            continue;
+        }
+
+        if (key >= 48 && key <= 57) {
+            if (!currPlayer.isAngleDone) {
+                currPlayer.angle += String.fromCharCode(key);
+            } else {
+                currPlayer.velocity += String.fromCharCode(key);
+            }
+        }
+    }
+};
+
 const update = (world) => {
     const { building, game } = world;
 
-    if (!game.shouldStart || game.isGameOver) return;
+    if (game.isGameOver) return;
 
     if (game.isRoundOver) {
         const scores = world.players.map((player) => player.score);
@@ -214,6 +266,10 @@ const update = (world) => {
         game.currPlayer = world.players[(game.currPlayer.no + 1) % 2];
 
         resetPlayer(world.players);
+
+        game.shouldStart = false;
+        game.shouldPlayerChange = false;
+
         world.banana = createBanana(game.currPlayer);
 
         return;
@@ -225,6 +281,8 @@ const update = (world) => {
         resetPlayer(world.players);
 
         world.banana = createBanana(game.currPlayer);
+
+        game.shouldStart = false;
         game.shouldPlayerChange = false;
 
         return;
@@ -232,10 +290,19 @@ const update = (world) => {
 
     if (!isBuildingRendered(building)) {
         building.rectsIndex += 1;
+
+        if (isBuildingRendered(building)) {
+            building.isBuildingRendered = true;
+        }
+
         return;
     }
 
-    building.isBuildingRendered = true;
+    if (!game.shouldStart) {
+        handleInput(game.currPlayer, game);
+        world.banana = createBanana(game.currPlayer);
+        return;
+    }
 
     updateBanana(world.banana, game.gravity);
 
@@ -264,23 +331,19 @@ const draw = (world) => {
     r.ClearBackground(r.DARKBLUE);
 
     drawBuildings(building);
-
-    if (!building.isBuildingRendered) {
-        r.EndDrawing();
-        return;
-    }
+    drawPlayers(players);
 
     r.DrawText(
         `Player1 : ${players[0].score} Player2 : ${players[1].score}`,
-        50,
+        620,
         50,
         30,
         r.WHITE,
     );
 
-    drawPlayers(players);
-
-    r.DrawCircleV(banana, banana.radius, banana.color);
+    if (game.shouldStart || game.shouldPlayerChange) {
+        r.DrawCircleV(banana, banana.radius, banana.color);
+    }
 
     if (game.isGameOver) {
         const winner =
@@ -290,8 +353,21 @@ const draw = (world) => {
                   ? "Player 2 Wins!"
                   : "It's a Draw!";
 
+        r.DrawRectangle(0, 0, 1600, 800, {
+            r: 150,
+            g: 150,
+            b: 150,
+            a: 100,
+        });
+
         r.DrawText(winner, 600, 350, 40, r.YELLOW);
     }
+
+    r.DrawText(`Player ${game.currPlayer.no + 1}`, 50, 50, 30, r.WHITE);
+
+    r.DrawText(`Angle : ${game.currPlayer.angle}`, 50, 100, 30, r.WHITE);
+
+    r.DrawText(`Velocity : ${game.currPlayer.velocity}`, 50, 140, 30, r.WHITE);
 
     r.EndDrawing();
 };
