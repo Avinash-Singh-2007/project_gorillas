@@ -44,14 +44,20 @@ const getPlayers = (rects) => {
     const length = rects.length;
     const player1Building = rects[r.GetRandomValue(1, 2)];
     const player2Building = rects[r.GetRandomValue(length - 4, length - 3)];
-    console.log(player1Building, player2Building);
 
-    const player1 = { score: 0, throwingVelocity: 1, angle: 1 };
+    const player1 = { score: 0, throwingVelocity: 450 + 110, angle: -40 };
     const player2 = { score: 0, throwingVelocity: 0, angle: 0 };
     player1.rects = createPlayer(player1Building);
     player2.rects = createPlayer(player2Building);
 
     return [player1, player2];
+};
+
+const getVelocity = ({ throwingVelocity: velocity, angle }) => {
+    const x = velocity * Math.cos(toRadian(angle));
+    const y = velocity * Math.sin(toRadian(angle));
+
+    return { x, y };
 };
 
 const setup = () => {
@@ -82,7 +88,7 @@ const setup = () => {
 
     const game = {
         rounds: 4,
-        gravity: 9.8,
+        gravity: 300,
         shouldStart: true,
     };
 
@@ -92,24 +98,40 @@ const setup = () => {
     const banana = {
         x: currPlayer.rects.x,
         y: currPlayer.rects.y,
-        radius: 5,
+        radius: 10,
         angle: currPlayer.angle,
-        velocity: currPlayer.throwingVelocity,
+        velocity: getVelocity(currPlayer),
+        color: r.YELLOW,
     };
 
-    console.log(banana);
-
-    return { building, players, banana };
+    return { building, players, banana, game };
 };
 
 const isBuildingRendered = (building) => {
     return building.rectsIndex === building.rects.length - 1;
 };
 
+const toRadian = (angle) => {
+    return (angle * Math.PI) / 180;
+};
+
+const updateBanana = (banana, gravity) => {
+    const dt = r.GetFrameTime();
+    banana.velocity.y += gravity * dt;
+
+    banana.x += banana.velocity.x * dt;
+    banana.y += banana.velocity.y * dt;
+};
+
 const update = (world) => {
-    const { building } = world;
-    if (!isBuildingRendered(building)) building.rectsIndex += 1;
-    if (isBuildingRendered(building)) building.isBuildingRendered = true;
+    const { building, game, banana } = world;
+    if (!isBuildingRendered(building)) {
+        building.rectsIndex += 1;
+        return;
+    }
+    building.isBuildingRendered = true;
+
+    updateBanana(banana, game.gravity);
 };
 
 const drawBuildings = (building) => {
@@ -124,11 +146,13 @@ const drawPlayers = ([player1, player2]) => {
 };
 
 const draw = (world) => {
-    const { building } = world;
+    const { building, banana } = world;
     r.BeginDrawing();
     r.ClearBackground(r.DARKBLUE);
     drawBuildings(building);
     if (building.isBuildingRendered) drawPlayers(world.players);
+
+    r.DrawCircleV(banana, banana.radius, banana.color);
 
     r.EndDrawing();
 };
