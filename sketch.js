@@ -40,6 +40,13 @@ const createPlayer = (building) => {
     };
 };
 
+const resetPlayer = ([player1, player2]) => {
+    player1.velocity = 450 + 110;
+    player1.angle = -40;
+    player2.velocity = -(450 + 110);
+    player2.angle = 40;
+};
+
 const getPlayers = (rects) => {
     const length = rects.length;
     const player1Building = rects[r.GetRandomValue(1, 2)];
@@ -98,14 +105,7 @@ const setup = () => {
     game.currPlayer = players[game.rounds % 2];
     const { currPlayer } = game;
 
-    const banana = {
-        x: currPlayer.rects.x,
-        y: currPlayer.rects.y,
-        radius: 10,
-        angle: currPlayer.angle,
-        velocity: getVelocity(currPlayer),
-        color: r.YELLOW,
-    };
+    const banana = createBanana(currPlayer);
 
     return { building, players, banana, game };
 };
@@ -148,7 +148,7 @@ const isColliding = (rect, circle) => {
 const checkBuildingCollision = (rects, circle, game, players) => {
     rects.forEach((rect) => {
         if (isColliding(rect, circle)) {
-            game.currPlayer = players[(game.currPlayer.no + 1) % 2];
+            // game.currPlayer = players[(game.currPlayer.no + 1) % 2];
             circle.color = r.DARKBLUE;
             game.shouldPlayerChange = true;
         }
@@ -178,15 +178,36 @@ const checkPlayerCollision = ([player1, player2], circle, game) => {
     }
 };
 
+function createBanana(currPlayer) {
+    return {
+        x: currPlayer.rects.x,
+        y: currPlayer.rects.y,
+        radius: 10,
+        angle: currPlayer.angle,
+        velocity: getVelocity(currPlayer),
+        color: r.YELLOW,
+    };
+}
+
 const update = (world) => {
-    const { building, game, banana, players } = world;
-    if (
-        !game.shouldStart ||
-        game.isGameOver ||
-        game.shouldPlayerChange ||
-        game.isRoundOver
-    )
+    const { building, game, players } = world;
+    if (!game.shouldStart || game.isGameOver) return;
+    if (game.isRoundOver) {
+        building.rects = createBuildings(building.pallete);
+        building.rectsIndex = 0;
+        building.isBuildingRendered = false;
+        game.isRoundOver = false;
+        world.players = getPlayers(building.rects);
+        game.currPlayer = world.players[(game.currPlayer.no + 1) % 2];
+        world.banana = createBanana(game.currPlayer);
+    }
+    if (game.shouldPlayerChange) {
+        game.currPlayer = players[(game.currPlayer.no + 1) % 2];
+        world.banana = createBanana(game.currPlayer);
+        game.shouldPlayerChange = false;
+        resetPlayer(players);
         return;
+    }
 
     if (!isBuildingRendered(building)) {
         building.rectsIndex += 1;
@@ -194,9 +215,9 @@ const update = (world) => {
     }
     building.isBuildingRendered = true;
 
-    updateBanana(banana, game.gravity);
-    checkBuildingCollision(building.rects, banana, game, players);
-    checkPlayerCollision(players, banana, game);
+    updateBanana(world.banana, game.gravity);
+    checkBuildingCollision(building.rects, world.banana, game, players);
+    checkPlayerCollision(players, world.banana, game);
 };
 
 const drawBuildings = (building) => {
