@@ -46,12 +46,12 @@ const getPlayers = (rects) => {
     const player2Building = rects[r.GetRandomValue(length - 4, length - 3)];
     console.log(player1Building, player2Building);
 
-    const player1 = {};
-    const player2 = {};
+    const player1 = { score: 0, throwingVelocity: 1, angle: 1 };
+    const player2 = { score: 0, throwingVelocity: 0, angle: 0 };
     player1.rects = createPlayer(player1Building);
     player2.rects = createPlayer(player2Building);
 
-    return { player1, player2 };
+    return [player1, player2];
 };
 
 const setup = () => {
@@ -80,7 +80,26 @@ const setup = () => {
 
     const players = getPlayers(building.rects);
 
-    return { building, players };
+    const game = {
+        rounds: 4,
+        gravity: 9.8,
+        shouldStart: true,
+    };
+
+    game.currPlayer = players[game.rounds % 2];
+    const { currPlayer } = game;
+
+    const banana = {
+        x: currPlayer.rects.x,
+        y: currPlayer.rects.y,
+        radius: 5,
+        angle: currPlayer.angle,
+        velocity: currPlayer.throwingVelocity,
+    };
+
+    console.log(banana);
+
+    return { building, players, banana };
 };
 
 const isBuildingRendered = (building) => {
@@ -99,7 +118,7 @@ const drawBuildings = (building) => {
     }
 };
 
-const drawPlayers = ({ player1, player2 }) => {
+const drawPlayers = ([player1, player2]) => {
     r.DrawRectangleRec(player1.rects, player1.rects.color);
     r.DrawRectangleRec(player2.rects, player2.rects.color);
 };
