@@ -4,6 +4,8 @@ const running = () => !r.WindowShouldClose();
 
 const toRadian = (angle) => (angle * Math.PI) / 180;
 
+const VELOCITY_SCALE = 7;
+
 const createBuildings = (palette) => {
     const widthRange = [80, 160];
     const heightRange = { min: 320, max: 520 };
@@ -34,15 +36,14 @@ const createBuildings = (palette) => {
 };
 
 const createPlayer = (building) => {
-    const width = 30;
-    const height = 55;
+    const width = 45;
+    const height = 70;
 
     return {
         x: building.x + building.width / 2 - width / 2,
         y: building.y - height,
         width,
         height,
-        color: r.DARKBLUE,
     };
 };
 
@@ -68,7 +69,6 @@ const getPlayers = (rects) => {
         aDirection: -1,
         no: 0,
         isAngleDone: false,
-        ballColor: r.YELLOW,
     };
 
     const player2 = {
@@ -79,7 +79,6 @@ const getPlayers = (rects) => {
         vDirection: -1,
         no: 1,
         isAngleDone: false,
-        ballColor: r.RED,
     };
 
     player1.rects = createPlayer(player1Building);
@@ -88,15 +87,25 @@ const getPlayers = (rects) => {
     return [player1, player2];
 };
 
-const getVelocity = ({ velocity, angle }) => ({
-    x: Number(velocity) * Math.cos(toRadian(Number(angle))),
-    y: Number(velocity) * Math.sin(toRadian(Number(angle))),
-});
+const getVelocity = ({ velocity, angle, vDirection }) => {
+    const launchSpeed = Number(velocity) * VELOCITY_SCALE;
+    const radians = toRadian(Number(angle));
+
+    return {
+        x: launchSpeed * Math.cos(radians) * vDirection,
+        y: launchSpeed * Math.sin(radians) * vDirection,
+    };
+};
 
 const createBanana = (currPlayer) => ({
-    x: currPlayer.rects.x + currPlayer.rects.width / 2,
-    y: currPlayer.rects.y,
-    radius: 10,
+    x:
+        currPlayer.vDirection === 1
+            ? currPlayer.rects.x + currPlayer.rects.width + 10
+            : currPlayer.rects.x - 10,
+
+    y: currPlayer.rects.y - currPlayer.rects.height / 2,
+
+    radius: 15,
     angle: currPlayer.angle,
     velocity: getVelocity(currPlayer),
     color: currPlayer.ballColor,
@@ -106,7 +115,7 @@ const setup = () => {
     const screen = {
         width: 1600,
         height: 800,
-        fps: 25,
+        fps: 30,
         title: "GORILLAS",
     };
 
@@ -118,14 +127,11 @@ const setup = () => {
         rects: [],
         rectsIndex: 0,
         palette: [
-            { r: 0, g: 229, b: 255, a: 255 },
-            { r: 255, g: 255, b: 255, a: 255 },
-            { r: 184, g: 77, b: 255, a: 255 },
-            { r: 255, g: 79, b: 216, a: 255 },
-            { r: 125, g: 249, b: 255, a: 255 },
-            { r: 166, g: 255, b: 0, a: 255 },
-            { r: 255, g: 214, b: 165, a: 180 },
-            { r: 255, g: 90, b: 54, a: 255 },
+            { r: 8, g: 61, b: 119, a: 255 },
+            { r: 235, g: 235, b: 211, a: 255 },
+            { r: 244, g: 211, b: 94, a: 255 },
+            { r: 238, g: 150, b: 75, a: 255 },
+            { r: 249, g: 87, b: 56, a: 255 },
         ],
         windows: {
             rects: [],
@@ -139,22 +145,33 @@ const setup = () => {
     const players = getPlayers(building.rects);
 
     const game = {
-        rounds: 3,
+        rounds: 1,
         gravity: 300,
         shouldStart: false,
         isRoundOver: false,
         shouldPlayerChange: false,
         isGameOver: false,
+        damage: [],
+        illusion: {},
     };
 
     game.currPlayer = players[game.rounds % 2];
     const banana = {};
+
+    const p1Img = r.LoadTexture("./p1.png");
+    const p2Img = r.LoadTexture("./p2.png");
+    const bImg = r.LoadTexture("./banana.png");
 
     return {
         building,
         players,
         banana,
         game,
+        textures: {
+            p1: p1Img,
+            p2: p2Img,
+            bImg,
+        },
     };
 };
 
@@ -188,19 +205,46 @@ const checkBuildingCollision = (rects, circle, game) => {
     const collided = rects.some((rect) => isColliding(rect, circle));
 
     if (collided) {
-        circle.color = r.DARKBLUE;
         game.shouldPlayerChange = true;
+        circle.radius = 30;
+        circle.color = {
+            r: 195,
+            g: 230,
+            b: 255,
+            a: 255,
+        };
+        game.damage.push(circle);
     }
 };
 
 const checkPlayerCollision = (players, circle, game) => {
     const opponent = players[(game.currPlayer.no + 1) % 2];
 
-    if (!isColliding(opponent.rects, circle)) return;
+    if (isColliding(game.currPlayer.rects, circle)) {
+        opponent.score++;
+        circle.radius = 10;
+        circle.color = {
+            r: 195,
+            g: 230,
+            b: 255,
+            a: 255,
+        };
+        game.damage.push(circle);
+    } else if (isColliding(opponent.rects, circle)) {
+        game.currPlayer.score++;
+        circle.radius = 10;
+        circle.color = {
+            r: 195,
+            g: 230,
+            b: 255,
+            a: 255,
+        };
+        game.damage.push(circle);
+    } else {
+        return;
+    }
 
-    game.currPlayer.score += 1;
     game.isRoundOver = true;
-    circle.color = r.DARKBLUE;
 };
 
 const handleInput = (currPlayer, game) => {
@@ -218,9 +262,6 @@ const handleInput = (currPlayer, game) => {
                     currPlayer.isAngleDone = true;
                 }
             } else if (currPlayer.velocity !== "") {
-                currPlayer.velocity =
-                    (Number(currPlayer.velocity) + 450) * currPlayer.vDirection;
-
                 game.shouldStart = true;
             }
 
@@ -252,14 +293,11 @@ const resetEverything = (w) => {
         rects: [],
         rectsIndex: 0,
         palette: [
-            { r: 0, g: 229, b: 255, a: 255 },
-            { r: 255, g: 255, b: 255, a: 255 },
-            { r: 184, g: 77, b: 255, a: 255 },
-            { r: 255, g: 79, b: 216, a: 255 },
-            { r: 125, g: 249, b: 255, a: 255 },
-            { r: 166, g: 255, b: 0, a: 255 },
-            { r: 255, g: 214, b: 165, a: 180 },
-            { r: 255, g: 90, b: 54, a: 255 },
+            { r: 8, g: 61, b: 119, a: 255 },
+            { r: 235, g: 235, b: 211, a: 255 },
+            { r: 244, g: 211, b: 94, a: 255 },
+            { r: 238, g: 150, b: 75, a: 255 },
+            { r: 249, g: 87, b: 56, a: 255 },
         ],
         windows: {
             rects: [],
@@ -273,12 +311,13 @@ const resetEverything = (w) => {
     w.players = getPlayers(w.building.rects);
 
     w.game = {
-        rounds: 3,
+        rounds: 1,
         gravity: 300,
         shouldStart: false,
         isRoundOver: false,
         shouldPlayerChange: false,
         isGameOver: false,
+        damage: [],
     };
 
     w.game.currPlayer = w.players[w.game.rounds % 2];
@@ -296,10 +335,12 @@ const update = (world) => {
         game.shouldPlayerChange = true;
     }
 
+    if (r.IsKeyPressed(r.KEY_R)) {
+        resetEverything(world);
+        return;
+    }
+
     if (game.isGameOver) {
-        if (r.IsKeyPressed(r.KEY_R)) {
-            resetEverything(world);
-        }
         return;
     }
 
@@ -322,6 +363,7 @@ const update = (world) => {
 
         world.players[0].score = scores[0];
         world.players[1].score = scores[1];
+        game.damage = [];
 
         game.currPlayer = world.players[(game.currPlayer.no + 1) % 2];
 
@@ -347,8 +389,6 @@ const update = (world) => {
 
         return;
     }
-
-    console.log(building.isBuildingRendered);
 
     if (!isBuildingRendered(building)) {
         building.rectsIndex += 1;
@@ -383,38 +423,102 @@ const drawBuildings = (building) => {
     }
 };
 
-const drawPlayers = ([player1, player2]) => {
-    r.DrawRectangleRec(player1.rects, player1.rects.color);
-    r.DrawRectangleRec(player2.rects, player2.rects.color);
+const drawPlayers = ([player1, player2], textures) => {
+    drawImageInRect(textures.p1, player1.rects);
+    drawImageInRect(textures.p2, player2.rects);
+};
+
+const drawImageInRect = (texture, rect) => {
+    const source = {
+        x: 0,
+        y: -37,
+        width: texture.width,
+        height: texture.height,
+    };
+
+    const destination = {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+    };
+
+    const origin = { x: 0, y: 0 };
+
+    r.DrawTexturePro(texture, source, destination, origin, 0, r.WHITE);
+};
+
+const drawImageInCircle = (texture, circle) => {
+    const diameter = circle.radius * 2;
+
+    const source = {
+        x: 0,
+        y: 0,
+        width: texture.width,
+        height: texture.height,
+    };
+
+    const destination = {
+        x: circle.x - circle.radius,
+        y: circle.y - circle.radius,
+        width: diameter,
+        height: diameter,
+    };
+
+    const origin = { x: 0, y: 0 };
+
+    r.DrawTexturePro(texture, source, destination, origin, 0, r.WHITE);
 };
 
 const draw = (world) => {
     const { building, banana, players, game } = world;
 
     r.BeginDrawing();
-    r.ClearBackground(r.DARKBLUE);
+    r.ClearBackground(r.WHITE);
+    r.DrawRectangle(0, 0, 1600, 800, {
+        r: 102,
+        g: 191,
+        b: 255,
+        a: 100,
+    });
 
     drawBuildings(building);
-    drawPlayers(players);
+    if (!building.isBuildingRendered) {
+        r.EndDrawing();
+        return;
+    }
+
+    drawPlayers(players, world.textures);
 
     r.DrawText(
-        `Player1 Score : ${players[0].score}               Player2 Score : ${players[1].score}`,
+        `Player1 Score : ${players[0].score}${" ".repeat(27)}Player2 Score : ${players[1].score}`,
         400,
         50,
         30,
-        r.WHITE,
+        r.DARKPURPLE,
     );
 
     if (game.shouldStart || game.shouldPlayerChange) {
-        r.DrawCircleV(banana, banana.radius, banana.color);
+        drawImageInCircle(world.textures.bImg, banana);
     }
 
+    game.damage.forEach((d) => r.DrawCircleV(d, d.radius, d.color));
+
     if (game.isGameOver) {
+        game.illusion = banana;
+        const color = [r.RED, r.BLACK];
+        game.illusion.radius = game.illusion.radius % 60;
+
+        if (game.illusion.radius <= 2) game.illusion.radius = 60;
+        game.illusion.radius++;
+        const radius = game.illusion.radius;
+        const c = color[r.GetRandomValue(0, 1)];
+        r.DrawCircle(game.illusion.x, game.illusion.y, radius, c);
         const winner =
             players[0].score > players[1].score
-                ? "Player 1 Wins!"
+                ? "Player 1 Wins! "
                 : players[1].score > players[0].score
-                  ? "Player 2 Wins!"
+                  ? "Player 2 Wins! \n"
                   : "It's a Draw!";
 
         r.DrawRectangle(0, 0, 1600, 800, {
@@ -424,14 +528,21 @@ const draw = (world) => {
             a: 100,
         });
 
-        r.DrawText(winner, 600, 350, 40, r.YELLOW);
+        r.DrawText(winner, 600, 350, 50, r.BLACK);
+        r.DrawText(`Press R for restart`, 570, 420, 40, r.DARKPURPLE);
     }
 
-    r.DrawText(`Player ${game.currPlayer.no + 1}`, 50, 50, 30, r.WHITE);
+    r.DrawText(`Player ${game.currPlayer.no + 1}`, 50, 50, 30, r.DARKPURPLE);
 
-    r.DrawText(`Angle : ${game.currPlayer.angle}`, 50, 100, 30, r.WHITE);
-
-    r.DrawText(`Velocity : ${game.currPlayer.velocity}`, 50, 140, 30, r.WHITE);
+    // Display only the values entered by the player.
+    r.DrawText(`Angle : ${game.currPlayer.angle}`, 50, 100, 30, r.DARKPURPLE);
+    r.DrawText(
+        `Velocity : ${game.currPlayer.velocity}`,
+        50,
+        140,
+        30,
+        r.DARKPURPLE,
+    );
 
     r.EndDrawing();
 };
